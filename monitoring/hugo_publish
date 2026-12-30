@@ -1,0 +1,13 @@
+#!/bin/sh
+# Checkmk local check: does the publication timer still run? A failed publication already shows in "Systemd Service
+# Summary"; a stopped timer does not, nothing fails and scheduled articles never come out.
+# Install in /usr/lib/check_mk_agent/local/ (mode 755) on the machine that builds, then discover the new service.
+UNIT=${UNIT:-hugo-publish}; WARN=3600; CRIT=7200          # seconds since the last run
+now=$(date +%s); state=$(systemctl is-active "$UNIT.timer" 2>/dev/null)
+last=$(TZ=UTC systemctl show "$UNIT.timer" -p LastTriggerUSec --value 2>/dev/null)
+last=$([ -z "$last" ] || date -d "$last" +%s 2>/dev/null)
+if [ "$state" != active ]; then echo "2 \"Hugo publication\" - Timer $UNIT is ${state:-missing}: nothing is published any more"; exit; fi
+up=$(cut -d. -f1 /proc/uptime); age=$up      # no run since boot: count from boot
+[ "$(( now - ${last:-0} ))" -ge "$up" ] || age=$((now - last))
+s=0; [ "$age" -le $WARN ] || s=1; [ "$age" -le $CRIT ] || s=2
+echo "$s \"Hugo publication\" age=$age;$WARN;$CRIT Timer active, last run $((age / 60)) min ago"

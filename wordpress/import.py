@@ -59,6 +59,7 @@ def clean(t):
     # link to the attachment page of an image -> the image itself
     t = re.sub(r'(<a\b[^>]*href=")/\d{4}/\d\d/[^/"]+/[^/"]+/("[^>]*>\s*<img\b[^>]*src=")([^"]+)', r'\1\3\2\3', t)
     t = re.sub(r'<img (?![^>]*loading=)', '<img loading="lazy" decoding="async" ', t)
+    t = re.sub(r'<img[^>]*icon_smile\.gif[^>]*>', '🙂', t)
     # the title of the article is the only h1
     t = re.sub(r'(?s)<h1\b([^>]*)>(.*?)</h1>', r'<h2\1>\2</h2>', t)
     t = re.sub(r'<(p|h[2-6])\b[^>]*>(?:&nbsp;|\s)*</\1>\s*', '', t)

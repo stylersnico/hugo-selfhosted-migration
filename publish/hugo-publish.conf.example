@@ -14,4 +14,5 @@ REVIEW_DIR=/var/www/hugo/review.example.com      # empty = no review site
 REVIEW_URL=https://review.example.com/           # restrict it to your LAN or VPN in nginx
 
 MIN_PAGES=100                        # fewer pages than this: something went wrong, nothing is published
+OFFLINE_ALERT=360                    # minutes without the Git server before it is reported as an error
 KEEP=3                               # versions kept on the web server

@@ -20,5 +20,6 @@ server {
         rewrite ^/en/(.+?)/?$ https://www.example.com/en/wiki/$1/? permanent;
         rewrite ^/(?:fr/)?(.+?)/?$ https://www.example.com/wiki/$1/? permanent;
     }
+    location = /robots.txt { return 301 https://www.example.com/robots.txt; }
     location ~ ^/(?:_assets|graphql) { return 410; }
 }

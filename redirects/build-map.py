@@ -58,7 +58,7 @@ for u in W['authors']: redirect[norm(path(u))] = '/'
 for old, target in list(redirect.items()):
     if any(norm(path(t['url'])) == old for t in W['terms']):
         redirect[old + '/feed'] = target + 'feed/' if os.path.isfile(BUILD + target + 'index.xml') else target
-for k in 'comments/feed feed/atom feed/rss feed/rss2 feed/rdf rss rss2 atom rdf wp-rss.php wp-rss2.php wp-atom.php wp-rdf.php wp-commentsrss2.php'.split(): redirect['/' + k] = '/feed/'
+for k in 'comments/feed feed/atom feed/rss feed/rss2 feed/rdf rss rss2 atom rdf wp-rss.php wp-rss2.php wp-atom.php wp-rdf.php wp-feed.php wp-commentsrss2.php'.split(): redirect['/' + k] = '/feed/'
 for k in 'sitemap_index post-sitemap page-sitemap category-sitemap post_tag-sitemap author-sitemap wp-sitemap'.split(): redirect[f'/{k}.xml'] = '/sitemap.xml'
 # /article-name/ alone: WordPress finds the article
 for i, p in posts.items():

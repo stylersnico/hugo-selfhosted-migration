@@ -14,13 +14,22 @@ server {
     error_page 404 /404.html;
     absolute_redirect off;
 
+    # No inline script, nothing from elsewhere but YouTube without cookies. "wasm-unsafe-eval" is for Pagefind (search).
+    add_header Content-Security-Policy "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; connect-src 'self'; media-src 'self'; frame-src https://www.youtube-nocookie.com; form-action 'self'; base-uri 'none'; frame-ancestors 'none'" always;
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy strict-origin-when-cross-origin always;
+
     # ---- old WordPress addresses
     if ($legacy_new) { return 301 $legacy_new; }            # legacy.map
     if ($arg_s) { return 301 /search/?q=$arg_s; }           # adapt to the search page of your theme, or remove
+    location ~ ^/search/(?<legacy_s>[^/]+)/(?:page/\d+/?|feed/.*)?$ { return 301 /search/?q=$legacy_s; }
+    location = /index.php { return 301 /$is_args$args; }
     location = / {
         if ($legacy_id)  { return 301 $legacy_id; }         # ?p=123
         if ($legacy_cat) { return 301 $legacy_cat; }
         if ($legacy_tag) { return 301 $legacy_tag; }
+        if ($arg_feed)   { return 301 /feed/; }
+        if ($arg_author) { return 301 /; }
         try_files /index.html =404;
     }
     # /…/feed/ is the RSS file of the page; articles have none any more
@@ -32,6 +41,7 @@ server {
     location @nofeed { rewrite ^(.*?)/feed/$ $1/ permanent; }
     location ~ ^/(?:19|20)\d\d/(?:\d\d/(?:\d\d/)?)?$ { return 301 /posts/; }      # archives by date
     location ~ ^(?<legacy_a>/(?:19|20)\d\d/\d\d/[^/]+)/(?:embed|amp|trackback|comment-page-\d+|\d+)/?$ { return 301 $legacy_a/; }
+    location ~ ^(?<legacy_g>/[^&]+/)&(?:sa|ved|usg|amp)\b { return 301 $legacy_g; }   # links copied from Google results
     location ~ /page/\d+/?$ { try_files $uri $uri/ @nopage; }                     # fewer pages than before
     location @nopage { rewrite ^(.*?)/page/\d+/?$ $1/ redirect; }
 

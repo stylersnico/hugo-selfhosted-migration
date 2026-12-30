@@ -1,0 +1,23 @@
+# review.example.com: the site with its drafts and scheduled articles. LAN and VPN only.
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name review.example.com;
+    ssl_certificate     /etc/letsencrypt/live/example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/example.com/privkey.pem;
+
+    # Behind a reverse proxy, $remote_addr is the proxy: put these lines on the proxy, or set real_ip_header here.
+    allow 192.0.2.0/24;      # LAN
+    allow 198.51.100.0/24;   # VPN
+    deny all;
+
+    root  /var/www/hugo/review.example.com/current;
+    index index.html;
+    error_page 404 /404.html;
+    absolute_redirect off;
+    add_header X-Robots-Tag "noindex, nofollow" always;
+
+    location / { try_files $uri $uri/ =404; }
+    location /wp-content/uploads/ { alias /var/www/hugo/media/; }
+    location ~ /\. { return 404; }
+}

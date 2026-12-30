@@ -1,0 +1,15 @@
+# naxsi exceptions for a static Hugo site with Isso comments. Core rules, usual thresholds.
+
+# Search words are used by the browser only (Pagefind). ?s= is the old WordPress search, redirected.
+BasicRule wl:0 "mz:$ARGS_VAR:q";
+BasicRule wl:0 "mz:$ARGS_VAR:s";
+
+# Article names contain words such as "update" or "select", "0x" or "--". Static files: no SQL behind.
+BasicRule wl:1000,1002,1007 "mz:URL";
+
+# Comments are free text (code, SQL, HTML). Isso escapes them and uses bound SQL parameters.
+BasicRule wl:0 "mz:$BODY_VAR:text";
+BasicRule wl:0 "mz:$BODY_VAR:title";
+BasicRule wl:0 "mz:$BODY_VAR:author";
+# Moderation links send an empty POST: blocked otherwise.
+BasicRule wl:11 "mz:$URL_X:^/isso/id/|BODY";

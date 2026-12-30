@@ -6,11 +6,11 @@
 # Usage: publish.sh [force]     Settings: /etc/hugo-publish.conf, or the file named by CONF.
 set -euo pipefail
 # settings come from the file only: a HOST left in the environment would send the site elsewhere
-unset REPO_URL BRANCH STATE HUGO PAGEFIND HOST OWNER PUBLIC_DIR REVIEW_DIR REVIEW_URL MIN_PAGES KEEP BUILD_USER
+unset REPO_URL BRANCH STATE HUGO PAGEFIND HOST OWNER PUBLIC_DIR REVIEW_DIR REVIEW_URL MIN_PAGES KEEP BUILD_USER OFFLINE_ALERT
 # shellcheck source=/dev/null
 . "${CONF:-/etc/hugo-publish.conf}"
 : "${REPO_URL:?}" "${BRANCH:=main}" "${STATE:=/var/lib/hugo-publish}" "${HUGO:=hugo}" "${PAGEFIND:=}" "${HOST:=}" "${OWNER:=}"
-: "${PUBLIC_DIR:?}" "${REVIEW_DIR:=}" "${REVIEW_URL:=}" "${MIN_PAGES:=1}" "${KEEP:=3}" "${BUILD_USER:=}"
+: "${PUBLIC_DIR:?}" "${REVIEW_DIR:=}" "${REVIEW_URL:=}" "${MIN_PAGES:=1}" "${KEEP:=3}" "${BUILD_USER:=}" "${OFFLINE_ALERT:=360}"
 SSH=(ssh -o BatchMode=yes -o ConnectTimeout=10)
 FORCE=${1:-}; SRC=$STATE/src
 umask 022; mkdir -p "$STATE"
@@ -19,10 +19,12 @@ exec 9>"$STATE/lock"; flock -n 9 || { echo "already running"; exit 0; }
 on_web(){ if [ -n "$HOST" ]; then "${SSH[@]}" "$HOST" "$1"; else bash -c "$1"; fi; }
 
 [ -d "$SRC/.git" ] || git clone -q --branch "$BRANCH" "$REPO_URL" "$SRC"
-# repository unreachable: go on with the last known version, so that scheduled articles still come out
+# repository unreachable: go on with the last known version, so that scheduled articles still come out. It is an error only
+# after OFFLINE_ALERT minutes: the Git server is allowed to restart
 offline=0
-if timeout 300 git -C "$SRC" fetch -q origin "$BRANCH"; then git -C "$SRC" checkout -q --detach FETCH_HEAD
-else echo "repository unreachable, building the last known version"; offline=1; fi
+if timeout 300 git -C "$SRC" fetch -q origin "$BRANCH"; then touch "$STATE/fetched"; git -C "$SRC" checkout -q --detach FETCH_HEAD
+else echo "repository unreachable, building the last known version"
+  [ -n "$(find "$STATE/fetched" -mmin "-$OFFLINE_ALERT" 2>/dev/null)" ] || offline=1; fi
 commit=$(git -C "$SRC" rev-parse --short HEAD)
 
 build(){   # name, folder on the web server, Hugo options...
@@ -46,9 +48,10 @@ build(){   # name, folder on the web server, Hugo options...
   rm -rf "$work/send"; cp -a "$work/new" "$work/send"
   if [ -n "$PAGEFIND" ]; then "$PAGEFIND" --site "$work/send" --quiet || { echo "$name: search index failed"; return 1; }; fi
   release=$(date +%Y%m%d-%H%M%S)
-  on_web "mkdir -p '$dest/releases'" || return 1
+  local previous   # the real folder: recent versions of rsync refuse some symbolic links
+  previous=$(on_web "mkdir -p '$dest/releases' && readlink -f '$dest/current'") || return 1
   # shellcheck disable=SC2054
-  local options=(-rlt --delete --chmod=D755,F644 "--link-dest=$dest/current/")
+  local options=(-rlt --delete --chmod=D755,F644 "--link-dest=$previous/")
   [ -z "$OWNER" ] || options+=(-og "--chown=$OWNER")
   [ -z "$HOST" ] || options+=(-e "${SSH[*]}")
   rsync "${options[@]}" "$work/send/" "${HOST:+$HOST:}$dest/releases/$release/" || return 1

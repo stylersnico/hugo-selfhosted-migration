@@ -1,0 +1,4 @@
+{{ define "main" }}<h1>{{ .Title }}</h1>
+<form id="search" role="search"><input type="search" name="q" autocomplete="off" aria-label="Search"></form>
+<p id="search-count" aria-live="polite"></p><ol id="search-results"></ol>
+<script src="/search.js" defer></script>{{ end }}

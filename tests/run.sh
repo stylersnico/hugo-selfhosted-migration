@@ -13,8 +13,9 @@ no(){ ! "$@"; }
 G=(git -C "$T/site" -c user.name=test -c user.email=test@example.com)
 
 # ---- import
-cp -r "$R/tests/site" "$T/site"; cp -r "$R/hugo/." "$T/site/layouts/"
+cp -r "$R/tests/site" "$T/site"; cp -r "$R/hugo/." "$T/site/"
 ok "WordPress import" python3 "$R/wordpress/import.py" "$R/tests/posts.json" "$T/site" --host www.example.com --content content/fr
+printf -- '---\ntitle: Search\nlayout: search\nurl: /search/\n---\n' > "$T/site/content/fr/search.md"; echo '<!doctype html><html><body>{{ block "main" . }}{{ end }}</body></html>' > "$T/site/layouts/baseof.html"
 P=$T/site/content/fr/posts
 ok "links become local" grep -q 'href="/2021/06/second/"' "$P/2020/first.html"
 ok "YouTube without cookies" grep -q 'youtube-nocookie.com/embed/abcdefghijk' "$P/2020/first.html"
@@ -42,6 +43,8 @@ REVIEW_DIR=$T/www/review
 REVIEW_URL=https://review.example.com/
 MIN_PAGES=5
 KEEP=2
+OFFLINE_ALERT=0
+PAGEFIND=${PAGEFIND:-}
 C
 export CONF=$T/conf HOST=wrong.invalid; PUB="$R/publish/publish.sh"; C=$T/www/public/current; V=$T/www/review/current
 ok "first publication" "$PUB"
@@ -63,6 +66,7 @@ ok "repository unreachable: the site stays" test -s "$C/index.html"; mv "$T/away
 for _ in 1 2 3; do sleep 1; "$PUB" force >/dev/null 2>&1; done
 ok "old versions removed" test "$(find "$T/www/public/releases" -mindepth 1 -maxdepth 1 | wc -l)" = 2
 
+ok "Checkmk: missing timer is critical" bash -c "UNIT=no-such-unit '$R/monitoring/hugo_publish' | grep -q '^2 '"
 ok "Checkmk rule readable" python3 -c 'import ast,sys; assert len(ast.literal_eval(open(sys.argv[1]).read())["endpoints"]) == 5' "$R/monitoring/checkmk-httpv2-rule.py"
 
 # ---- redirects
@@ -76,7 +80,7 @@ mkdir -p "$T/www/media" "$T/tmp"; echo png > "$T/www/media/a.png"
 local_conf(){ sed -e "s#listen 443 ssl;#listen 127.0.0.1:$PORT;#; /http2 on/d; /ssl_certificate/d; s#/etc/nginx/legacy.map#$T/legacy.map#; s#/var/www/hugo/www.example.com#$T/www/public#; s#/var/www/hugo/media#$T/www/media#; s|# include /etc/nginx/isso-locations.conf|include $R/isso/isso-locations.conf|" "$1"; }
 { echo "pid $T/nginx.pid; error_log $T/error.log; events {} http { access_log off;"
   for x in client_body proxy fastcgi uwsgi scgi; do echo "${x}_temp_path $T/tmp/$x;"; done
-  cat "$R/redirects/00-legacy-size.conf"; local_conf "$R/redirects/site.conf.example"; local_conf "$R/redirects/wikijs.conf.example"; echo "}"; } > "$T/nginx.conf"
+  cat "$R/redirects/00-legacy-size.conf"; local_conf "$R/redirects/site.conf.example"; local_conf "$R/redirects/wikijs.conf.example"; local_conf "$R/publish/review.conf.example"; echo "}"; } > "$T/nginx.conf"
 ok "nginx configuration" "$NGINX_BIN" -t -c "$T/nginx.conf" -e "$T/error.log"
 "$NGINX_BIN" -c "$T/nginx.conf" -e "$T/error.log" 2>/dev/null
 visit(){ # host, address, expected code, expected target
@@ -101,11 +105,17 @@ www.example.com /about-me 301 /about/
 www.example.com /feed/ 200
 www.example.com /category/linux/feed/ 200
 www.example.com /comments/feed/ 301 /feed/
+www.example.com /?feed=rss2 301 /feed/
+www.example.com /index.php?p=5 301 /?p=5
+www.example.com /search/nginx/ 301 /search/?q=nginx
+www.example.com /search/?q=nginx 200
+www.example.com /2020/05/first/&sa=U&ved=abc 301 /2020/05/first/
 www.example.com /2020/05/first/feed/ 301 /2020/05/first/
 www.example.com /2020/05/ 301 /posts/
 www.example.com /page/99/ 302 /
 www.example.com /wp-login.php 404
 www.example.com /isso/admin 404
+review.example.com / 403
 wiki.example.com / 301 https://www.example.com/wiki/
 wiki.example.com /en/home 301 https://www.example.com/en/wiki/
 wiki.example.com /fr/linux/ssh 301 https://www.example.com/wiki/linux/ssh/
@@ -113,4 +123,8 @@ wiki.example.com /en/linux/ssh 301 https://www.example.com/en/wiki/linux/ssh/
 wiki.example.com /linux/shot.png 301 https://www.example.com/wiki/linux/shot.png
 wiki.example.com /login 301 https://www.example.com/wiki/
 L
+printf '192.0.2.1 - - [01/Jan/2026:00:00:00 +0000] "GET %s HTTP/2.0" %s 1 "-" "-"\n' /first/ 200 '/?p=5' 301 /never 404 > "$T/access.log"
+REPLAY=(python3 "$R/redirects/replay.py" --base http://www.example.com --connect "127.0.0.1:$PORT")
+ok "replay of an access log and of the address list" "${REPLAY[@]}" "$T/access.log" "$R/tests/urls.json"
+echo /lost-page/ > "$T/lost.txt"; ok "replay: a lost address is reported" no "${REPLAY[@]}" "$T/lost.txt"
 [ $fail = 0 ] && echo "all tests passed"; exit $fail

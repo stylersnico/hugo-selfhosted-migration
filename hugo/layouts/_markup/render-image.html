@@ -1,0 +1,8 @@
+{{- /* Image stored next to the article (also found from the translation): WebP, 1600 px max, link to the original. Otherwise plain <img>. */ -}}
+{{- $r := .PageInner.Resources.Get .Destination }}{{ if not $r }}{{ range .PageInner.AllTranslations }}{{ if not $r }}{{ $r = .Resources.Get $.Destination }}{{ end }}{{ end }}{{ end -}}
+{{- if and $r (in (slice "png" "jpeg" "webp") $r.MediaType.SubType) -}}
+{{- $o := $r }}{{ if gt $r.Width 1600 }}{{ $r = $r.Resize "1600x webp q82" }}{{ else if ne $r.MediaType.SubType "webp" }}{{ $r = $r.Process "webp q82" }}{{ end -}}
+<a href="{{ $o.RelPermalink }}"><img src="{{ $r.RelPermalink }}" width="{{ $r.Width }}" height="{{ $r.Height }}" alt="{{ .Text }}"{{ with .Title }} title="{{ . }}"{{ end }} loading="lazy" decoding="async"></a>
+{{- else -}}
+<img src="{{ with $r }}{{ .RelPermalink }}{{ else }}{{ .Destination | safeURL }}{{ end }}" alt="{{ .Text }}"{{ with .Title }} title="{{ . }}"{{ end }} loading="lazy" decoding="async">
+{{- end -}}
