@@ -1,0 +1,2 @@
+# Shortened or old links seen in the access logs, with the page they should lead to: "old new".
+/about-me /about/

@@ -1,0 +1,15 @@
+baseURL: https://www.example.com/
+title: Test
+defaultContentLanguage: fr
+disablePathToLower: true
+enableRobotsTXT: true
+taxonomies: {category: categories, tag: tags}
+outputs: {home: [html, rss], term: [html, rss]}
+params: {preview: false, isso: /isso/, wordpressURL: "https://www.example.com"}
+languages:
+  fr: {weight: 1, contentDir: content/fr}
+  en: {weight: 2, contentDir: content/en}
+permalinks:
+  page: {posts: "/:year/:month/:contentbasename/"}
+security:
+  allowContent: ["^text/(html|markdown)$"]

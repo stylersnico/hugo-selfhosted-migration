@@ -1,0 +1,124 @@
+# hugo-selfhosted-migration
+
+Scripts and configuration examples to move a self-hosted **WordPress** blog and a **Wiki.js** wiki to one static
+[Hugo](https://gohugo.io/) site, **without losing the old addresses**, then to publish it from any Git repository with a
+systemd timer: no CI, no third-party service.
+
+They are cleaned-up versions of what I used for my own site. Provided as is: read them and adapt them, there is no support
+and no promise of maintenance. Work on a copy, and keep WordPress and Wiki.js until everything is checked.
+
+If you only need to export articles to Markdown, look at these first:
+[wordpress-to-hugo-exporter](https://github.com/SchumacherFM/wordpress-to-hugo-exporter),
+[wp2hugo](https://github.com/ashishb/wp2hugo).
+What this repository adds is the rest: redirects for nginx, the wiki, drafts and scheduled articles, comments, publication.
+
+| Folder | What it does |
+|---|---|
+| `wordpress/` | Exports articles, pages, drafts, scheduled articles and approved comments, then writes the Hugo content |
+| `wikijs/` | Converts the Git repository of Wiki.js, links and images included |
+| `redirects/` | Builds the nginx redirect table, and checks that every old address leads to a page that exists |
+| `check-links.py` | Lists the broken internal links of the built site |
+| `hugo/` | Templates: old comments as plain HTML, RSS that does not show old articles as new, `robots.txt` for the review site |
+| `publish/` | Builds and publishes with an atomic switch, plus an optional review site with the drafts |
+| `isso/` | [Isso](https://isso-comments.de/) for new comments, in a container with no access to the LAN |
+| `tests/` | The whole chain on a tiny site: `tests/run.sh` |
+
+Needed: Python 3 (standard library only), Hugo, Git, rsync, nginx. [Pagefind](https://pagefind.app/) is optional.
+
+## 1. WordPress
+
+On the WordPress server, with the PHP command line. The scripts only read, and leave out the e-mail and IP addresses of the
+people who commented:
+
+```sh
+php export-posts.php /var/www/wordpress www.example.com > posts.json
+php export-urls.php  /var/www/wordpress www.example.com > urls.json
+```
+
+`posts.json` holds your **drafts**: do not leave it in a public folder or repository. Then, on your machine:
+
+```sh
+python3 wordpress/import.py posts.json my-site --host www.example.com --content content/en
+```
+
+Articles stay in HTML, one file each: nothing is lost in a conversion to Markdown, and Hugo reads both. Allow it in
+`hugo.yaml`, with the permalinks WordPress had:
+
+```yaml
+disablePathToLower: true
+enableRobotsTXT: true
+permalinks:
+  page: {posts: "/:year/:month/:contentbasename/"}
+security:
+  allowContent: ["^text/(html|markdown)$"]
+```
+
+The import can be run again: a file without its `imported: true` line was edited by hand, and is left alone. Copy
+`wp-content/uploads` to the web server yourself.
+
+## 2. Wiki.js
+
+Turn on the Git storage of Wiki.js, let it synchronise, clone the repository, then:
+
+```sh
+python3 wikijs/import.py wiki-clone my-site --host wiki.example.com --lang fr --other en
+```
+
+## 3. Redirects
+
+Build the site, then the table from `urls.json`:
+
+```sh
+hugo --source my-site --destination /tmp/build
+python3 redirects/build-map.py urls.json /tmp/build legacy.map --extra redirects/extra-links.example.txt
+python3 check-links.py /tmp/build --ignore /wp-content/ /isso/      # served by nginx, not by Hugo
+```
+
+`build-map.py` fails if an old address has no page in the new site. Look for more old links in your access logs, and add
+them to the `--extra` file. On the web server: `00-legacy-size.conf` in `conf.d`, `legacy.map` in `/etc/nginx/`, then
+`site.conf.example` and `wikijs.conf.example`, which must be adapted.
+
+The old identifiers (`?p=123`), categories, tags, feeds, date archives, image pages and missing thumbnails are covered.
+
+## 4. Publication
+
+Copy `hugo/` into the `layouts/` of your site. On the machine that builds:
+
+```sh
+install -m 755 publish/publish.sh /usr/local/sbin/hugo-publish
+install -m 600 publish/hugo-publish.conf.example /etc/hugo-publish.conf     # then edit it
+cp publish/hugo-publish.service publish/hugo-publish.timer /etc/systemd/system/
+systemctl enable --now hugo-publish.timer
+```
+
+Install a copy, as above: do not run the script from the repository it publishes, or whoever can push can run commands as
+root. Every 15 minutes it fetches, builds, checks, and publishes if something changed. A scheduled article comes out by
+itself, even when the Git server is down. If anything fails, the online version does not move and the unit is in error.
+
+To go back to the previous version, on the web server (stop the timer first):
+
+```sh
+cd /var/www/hugo/www.example.com && ls releases
+ln -sfn releases/20260101-120000 .new && mv -T .new current
+```
+
+**The review site shows your drafts**: restrict it in nginx to your LAN or VPN. `robots.txt` is not a protection.
+
+## 5. Comments
+
+`isso/docker-compose.yml` keeps Isso on an internal network. Its only way out is a small relay to your mail server. Create
+the folders for user 10011, fill in `isso.cfg`, include `isso-locations.conf` in the site, and set `isso: /isso/` in the
+`params` of Hugo. The old comments stay plain HTML, and are not imported into Isso.
+
+## What is tested
+
+`tests/run.sh` imports the samples, publishes them to a temporary folder and replays the old addresses on a real nginx.
+Last run with Hugo 0.173.2 and nginx 1.26.3 on Debian 13. **Not covered by it**:
+
+- the two PHP exports: only run on a stub that imitates WordPress (PHP 8.4), in this cleaned-up form;
+- publication over SSH, the systemd units, Pagefind, and `BUILD_USER`;
+- the Isso container and its nginx configuration beyond its syntax and the blocked admin page.
+
+## License
+
+GPL-3.0, see [LICENSE](LICENSE).

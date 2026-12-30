@@ -1,0 +1,2 @@
+{{ $c := .c }}{{ $all := .all }}<li id="comment-{{ int $c.id }}"><p><b>{{ $c.author }}</b>{{ if $c.mine }} (author){{ end }} <time datetime="{{ $c.date }}">{{ (time.AsTime $c.date).Format "2006-01-02" }}</time></p>
+<div>{{ $c.html | safeHTML }}</div>{{ with where $all "parent" $c.id }}<ol>{{ range . }}{{ partial "comment.html" (dict "c" . "all" $all) }}{{ end }}</ol>{{ end }}</li>

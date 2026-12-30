@@ -1,0 +1,37 @@
+[general]
+dbpath = /db/comments.db
+name = example
+host =
+    https://www.example.com/
+max-age = 15m
+notify = stdout,smtp
+gravatar = false
+latest-enabled = false
+[admin]
+enabled = false
+[moderation]
+enabled = true
+purge-after = 90d
+[server]
+listen = http://localhost:8080
+public-endpoint = https://www.example.com/isso
+trusted-proxies = 172.30.250.1
+[guard]
+enabled = true
+ratelimit = 2
+direct-reply = 3
+reply-to-self = false
+require-author = true
+require-email = false
+[hash]
+salt = CHANGE_ME
+algorithm = pbkdf2
+[smtp]
+username = CHANGE_ME
+password = CHANGE_ME
+host = mail.example.com
+port = 465
+security = ssl
+to = CHANGE_ME
+from = CHANGE_ME
+timeout = 10

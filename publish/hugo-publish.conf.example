@@ -1,0 +1,17 @@
+# /etc/hugo-publish.conf, read by publish.sh as a shell file: keep it writable by root only.
+REPO_URL=ssh://git@git.example.com/me/site.git
+BRANCH=main
+STATE=/var/lib/hugo-publish
+
+HUGO=/opt/hugo/hugo
+PAGEFIND=/opt/hugo/pagefind          # search index, empty = none
+BUILD_USER=hugo-build                # unprivileged account that runs Hugo, empty = the current user
+
+HOST=root@web.example.com            # web server, reached with an SSH key; empty = this machine
+OWNER=www-data:www-data              # owner of the files, empty = unchanged
+PUBLIC_DIR=/var/www/hugo/www.example.com
+REVIEW_DIR=/var/www/hugo/review.example.com      # empty = no review site
+REVIEW_URL=https://review.example.com/           # restrict it to your LAN or VPN in nginx
+
+MIN_PAGES=100                        # fewer pages than this: something went wrong, nothing is published
+KEEP=3                               # versions kept on the web server

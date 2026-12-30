@@ -1,0 +1,4 @@
+# Exports of your own site: they hold drafts and comment authors
+/*.json
+/*.map
+__pycache__/

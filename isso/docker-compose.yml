@@ -1,0 +1,41 @@
+# Isso with no access to the LAN or the internet. Its only way out is "isso-smtp", a relay to your mail server and nothing
+# else. TLS stays end to end between Isso and the mail server.
+# To adapt: mail.example.com (3 places) and the subnet if it is already in use.
+services:
+  isso:
+    image: ghcr.io/isso-comments/isso:release
+    container_name: isso
+    restart: always
+    user: "10011:10011"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    entrypoint: ["/isso/bin/gunicorn", "-b", "0.0.0.0:8080", "-w", "2", "--preload", "--worker-tmp-dir", "/dev/shm"]
+    command: ["isso.run"]
+    mem_limit: 256m
+    pids_limit: 100
+    tmpfs: ["/tmp:size=16m"]
+    volumes: ["/srv/isso/config:/config:ro", "/srv/isso/db:/db"]
+    extra_hosts: ["mail.example.com:172.30.250.3"]
+    depends_on: [smtp]
+    networks: {isso: {ipv4_address: 172.30.250.2}}
+  smtp:
+    image: alpine/socat:latest
+    container_name: isso-smtp
+    restart: always
+    user: "10012:10012"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    sysctls: {net.ipv4.ip_unprivileged_port_start: 0}
+    command: ["TCP-LISTEN:465,bind=172.30.250.3,fork,reuseaddr,max-children=10", "TCP:mail.example.com:465,connect-timeout=10"]
+    mem_limit: 32m
+    pids_limit: 30
+    networks:
+      isso: {ipv4_address: 172.30.250.3}
+      egress: {}
+networks:
+  isso:
+    internal: true
+    ipam: {config: [{subnet: 172.30.250.0/29, gateway: 172.30.250.1}]}
+  egress: {}

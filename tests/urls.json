@@ -1,0 +1,9 @@
+{"posts": [
+ {"id": 5, "type": "post", "url": "https://www.example.com/2020/05/first/", "file": null},
+ {"id": 6, "type": "post", "url": "https://www.example.com/2021/06/second/", "file": null},
+ {"id": 9, "type": "page", "url": "https://www.example.com/about/", "file": null},
+ {"id": 12, "type": "attachment", "url": "https://www.example.com/2020/05/first/image/", "file": "https://www.example.com/wp-content/uploads/a.png"}],
+ "terms": [{"id": 2, "type": "category", "url": "https://www.example.com/category/linux/", "slug": "linux", "count": 2},
+  {"id": 3, "type": "category", "url": "https://www.example.com/category/empty/", "slug": "empty", "count": 0},
+  {"id": 4, "type": "post_tag", "url": "https://www.example.com/tag/nginx/", "slug": "nginx", "count": 1}],
+ "old": [{"id": 6, "slug": "deuxième"}], "authors": ["https://www.example.com/author/me/"]}

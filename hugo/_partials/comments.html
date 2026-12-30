@@ -1,0 +1,6 @@
+{{- /* Old WordPress comments (data/comments/<id>.json), as plain HTML, then Isso if params.isso is set ("/isso/"). */ -}}
+<section id="comments"><h2>Comments</h2>
+{{ with .Params.wpid }}{{ with index hugo.Data.comments (string .) }}{{ $all := . }}{{ $ids := slice }}{{ range . }}{{ $ids = $ids | append (int .id) }}{{ end }}
+<ol>{{ range $all }}{{ if not (in $ids (int .parent)) }}{{ partial "comment.html" (dict "c" . "all" $all) }}{{ end }}{{ end }}</ol>{{ end }}{{ end }}
+{{ with site.Params.isso }}<section id="isso-thread" data-title="{{ $.Title }}" data-isso-id="{{ $.RelPermalink }}"><noscript>JavaScript is needed to comment.</noscript></section>
+<script data-isso="{{ . }}" data-isso-css="true" data-isso-avatar="false" data-isso-gravatar="false" data-isso-vote="false" src="{{ . }}js/embed.min.js" defer></script>{{ end }}</section>

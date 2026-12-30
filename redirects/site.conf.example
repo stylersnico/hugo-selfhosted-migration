@@ -1,0 +1,55 @@
+# www.example.com: static site, with the old WordPress addresses.
+map $uri $legacy_path { default $uri; "~^(?<legacy_p>.+?)/+$" $legacy_p; }
+include /etc/nginx/legacy.map;
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name www.example.com;
+    ssl_certificate     /etc/letsencrypt/live/example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/example.com/privkey.pem;
+
+    root  /var/www/hugo/www.example.com/current;
+    index index.html;
+    error_page 404 /404.html;
+    absolute_redirect off;
+
+    # ---- old WordPress addresses
+    if ($legacy_new) { return 301 $legacy_new; }            # legacy.map
+    if ($arg_s) { return 301 /search/?q=$arg_s; }           # adapt to the search page of your theme, or remove
+    location = / {
+        if ($legacy_id)  { return 301 $legacy_id; }         # ?p=123
+        if ($legacy_cat) { return 301 $legacy_cat; }
+        if ($legacy_tag) { return 301 $legacy_tag; }
+        try_files /index.html =404;
+    }
+    # /…/feed/ is the RSS file of the page; articles have none any more
+    location ~ ^(?<legacy_f>.*?)/feed(?:/.*)?$ {
+        if ($uri !~ /feed/$) { return 301 $legacy_f/feed/; }
+        types { } default_type application/rss+xml;
+        try_files $legacy_f/index.xml @nofeed;
+    }
+    location @nofeed { rewrite ^(.*?)/feed/$ $1/ permanent; }
+    location ~ ^/(?:19|20)\d\d/(?:\d\d/(?:\d\d/)?)?$ { return 301 /posts/; }      # archives by date
+    location ~ ^(?<legacy_a>/(?:19|20)\d\d/\d\d/[^/]+)/(?:embed|amp|trackback|comment-page-\d+|\d+)/?$ { return 301 $legacy_a/; }
+    location ~ /page/\d+/?$ { try_files $uri $uri/ @nopage; }                     # fewer pages than before
+    location @nopage { rewrite ^(.*?)/page/\d+/?$ $1/ redirect; }
+
+    # ---- attachments: copy the originals, and the sizes your articles show, into this folder
+    location /wp-content/uploads/ {
+        alias /var/www/hugo/media/;
+        expires 30d;
+        error_page 404 = @full;
+    }
+    # a thumbnail that was not kept: the full image
+    location @full {
+        if ($uri ~ ^/wp-content/uploads/(?<legacy_i>.+)-\d+x\d+(?<legacy_x>\.\w+)$) { return 302 /wp-content/uploads/$legacy_i$legacy_x; }
+        return 404;
+    }
+
+    location / { try_files $uri $uri/ =404; }
+    location ~ \.php$ { return 404; }
+    location ~ /\. { return 404; }
+
+    # include /etc/nginx/isso-locations.conf;               # comments: see isso/
+}

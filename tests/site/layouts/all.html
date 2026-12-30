@@ -1,0 +1,1 @@
+<!doctype html><title>{{ .Title }}</title><h1>{{ .Title }}</h1>{{ .Content }}{{ if .IsNode }}{{ range .Pages }}<a href="{{ .RelPermalink }}">{{ .Title }}</a>{{ end }}{{ end }}{{ if .Params.wpid }}{{ partial "comments.html" . }}{{ end }}
