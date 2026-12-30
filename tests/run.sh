@@ -63,6 +63,8 @@ ok "repository unreachable: the site stays" test -s "$C/index.html"; mv "$T/away
 for _ in 1 2 3; do sleep 1; "$PUB" force >/dev/null 2>&1; done
 ok "old versions removed" test "$(find "$T/www/public/releases" -mindepth 1 -maxdepth 1 | wc -l)" = 2
 
+ok "Checkmk rule readable" python3 -c 'import ast,sys; assert len(ast.literal_eval(open(sys.argv[1]).read())["endpoints"]) == 5' "$R/monitoring/checkmk-httpv2-rule.py"
+
 # ---- redirects
 ok "redirect table, every target exists" python3 "$R/redirects/build-map.py" "$R/tests/urls.json" "$C/" "$T/legacy.map" --extra "$R/redirects/extra-links.example.txt"
 echo '{"posts":[{"id":1,"type":"post","url":"https://www.example.com/2019/01/gone/","file":null}],"terms":[],"old":[],"authors":[]}' > "$T/gone.json"

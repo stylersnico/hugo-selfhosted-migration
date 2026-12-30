@@ -21,6 +21,7 @@ What this repository adds is the rest: redirects for nginx, the wiki, drafts and
 | `hugo/` | Templates: old comments as plain HTML, RSS that does not show old articles as new, `robots.txt` for the review site |
 | `publish/` | Builds and publishes with an atomic switch, plus an optional review site with the drafts |
 | `isso/` | [Isso](https://isso-comments.de/) for new comments, in a container with no access to the LAN |
+| `monitoring/` | [Checkmk](https://checkmk.com/) rule: content of the pages, redirect of the old wiki, comments, certificate |
 | `tests/` | The whole chain on a tiny site: `tests/run.sh` |
 
 Needed: Python 3 (standard library only), Hugo, Git, rsync, nginx. [Pagefind](https://pagefind.app/) is optional.
@@ -110,6 +111,28 @@ ln -sfn releases/20260101-120000 .new && mv -T .new current
 the folders for user 10011, fill in `isso.cfg`, include `isso-locations.conf` in the site, and set `isso: /isso/` in the
 `params` of Hugo. The old comments stay plain HTML, and are not imported into Isso.
 
+## 6. Monitoring
+
+A static site that no longer builds still looks fine: it just stops changing. Watch both sides.
+
+**The build**: `publish.sh` ends with an error when anything goes wrong, including when the Git server is unreachable. The
+unit is then failed, and the Checkmk agent of that machine reports it in *Systemd Service Summary*, with nothing to set up.
+
+**The site**: `monitoring/checkmk-httpv2-rule.py` is the value of a single "Check HTTP web service" rule with five services.
+The same checks by hand, as the site user on the Checkmk server:
+
+```sh
+cd ~/lib/nagios/plugins
+./check_httpv2 --url https://www.example.com/ --status-code 200 --certificate-levels 20,10 --body-string 'Name of the blog'
+./check_httpv2 --url https://wiki.example.com/ --method GET --onredirect ok --status-code 301 \
+  --certificate-levels 20,10 --header-strings 'Location:https://www.example.com/wiki/'
+```
+
+Try them with a wrong text too: a check that never went red proves nothing. The review site must contain a `noindex` meta tag
+in your theme for its check to pass, `robots.txt` alone is not looked at. Checkmk must be able to reach that site.
+
+Not covered: a stopped timer (nothing fails, nothing is published), and the e-mails of Isso.
+
 ## What is tested
 
 `tests/run.sh` imports the samples, publishes them to a temporary folder and replays the old addresses on a real nginx.
@@ -117,6 +140,7 @@ Last run with Hugo 0.173.2 and nginx 1.26.3 on Debian 13. **Not covered by it**:
 
 - the two PHP exports: only run on a stub that imitates WordPress (PHP 8.4), in this cleaned-up form;
 - publication over SSH, the systemd units, Pagefind, and `BUILD_USER`;
+- the Checkmk rule: used on my own site with other names, only its syntax is checked here;
 - the Isso container and its nginx configuration beyond its syntax and the blocked admin page.
 
 ## License
