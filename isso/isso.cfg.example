@@ -31,6 +31,7 @@ username = CHANGE_ME
 password = CHANGE_ME
 host = mail.example.com
 port = 465
+# with "ssl", Isso does not check the certificate of the mail server; with "starttls", it does
 security = ssl
 to = CHANGE_ME
 from = CHANGE_ME

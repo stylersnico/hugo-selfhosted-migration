@@ -49,21 +49,24 @@ build(){   # name, folder on the web server, Hugo options...
   if [ -n "$PAGEFIND" ]; then "$PAGEFIND" --site "$work/send" --quiet || { echo "$name: search index failed"; return 1; }; fi
   release=$(date +%Y%m%d-%H%M%S)
   local previous   # the real folder: recent versions of rsync refuse some symbolic links
-  previous=$(on_web "mkdir -p '$dest/releases' && readlink -f '$dest/current'") || return 1
+  previous=$(on_web "mkdir -p '$dest/releases' && { [ ! -e '$dest/current' ] || readlink -f '$dest/current'; }") || return 1
   # shellcheck disable=SC2054
-  local options=(-rlt --delete --chmod=D755,F644 "--link-dest=$previous/")
+  local options=(-rlt --delete --chmod=D755,F644)
+  [ -z "$previous" ] || options+=("--link-dest=$previous/")
   [ -z "$OWNER" ] || options+=(-og "--chown=$OWNER")
   [ -z "$HOST" ] || options+=(-e "${SSH[*]}")
-  rsync "${options[@]}" "$work/send/" "${HOST:+$HOST:}$dest/releases/$release/" || return 1
+  rsync "${options[@]}" "$work/send/" "${HOST:+$HOST:}$dest/releases/$release/" \
+    || { echo "$name: sending failed, nothing published"; on_web "rm -rf '$dest/releases/$release'"; return 1; }
   # "mv -T" replaces the link in one step: no visitor sees a half copied site
   on_web "set -e; cd '$dest'; ln -sfn releases/$release .new; mv -T .new current; ls -1d releases/2* | head -n -$KEEP | xargs -r rm -rf" || return 1
   rm -rf "$work/current" "$work/send"; mv "$work/new" "$work/current"
   echo "$name: published $release ($pages pages, $commit)"
 }
 
-build public "$PUBLIC_DIR" || exit 1
+# no "|| exit" here: it would turn off "set -e" inside build, and a full disk would publish half a site
+build public "$PUBLIC_DIR"
 if [ -n "$REVIEW_DIR" ]; then
   export HUGO_PARAMS_PREVIEW=true
-  build review "$REVIEW_DIR" --buildDrafts --buildFuture --baseURL "${REVIEW_URL:?}" || exit 1
+  build review "$REVIEW_DIR" --buildDrafts --buildFuture --baseURL "${REVIEW_URL:?}"
 fi
 exit $offline

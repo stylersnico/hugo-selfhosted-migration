@@ -7,9 +7,14 @@ BasicRule wl:0 "mz:$ARGS_VAR:s";
 # Article names contain words such as "update" or "select", "0x" or "--". Static files: no SQL behind.
 BasicRule wl:1000,1002,1007 "mz:URL";
 
+# Isso sends the address of the article as an argument: same exceptions as above.
+BasicRule wl:1000,1002,1007 "mz:$ARGS_VAR:uri";
+
 # Comments are free text (code, SQL, HTML). Isso escapes them and uses bound SQL parameters.
 BasicRule wl:0 "mz:$BODY_VAR:text";
 BasicRule wl:0 "mz:$BODY_VAR:title";
 BasicRule wl:0 "mz:$BODY_VAR:author";
+# "Website" field of the comment form: http:// and https:// are what it is for.
+BasicRule wl:1100,1101 "mz:$BODY_VAR:website";
 # Moderation links send an empty POST: blocked otherwise.
-BasicRule wl:11 "mz:$URL_X:^/isso/id/|BODY";
+BasicRule wl:11,16 "mz:$URL_X:^/isso/id/|BODY";

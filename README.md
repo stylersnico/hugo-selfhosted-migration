@@ -20,9 +20,9 @@ What this repository adds is the rest: redirects for nginx, the wiki, drafts and
 | `check-links.py` | Lists the broken internal links of the built site |
 | `hugo/` | Templates: old comments as plain HTML, RSS that does not show old articles as new, search page (Pagefind), images in WebP, `robots.txt` for the review site |
 | `publish/` | Builds and publishes with an atomic switch, plus an optional review site with the drafts; updates Hugo and Pagefind |
-| `isso/` | [Isso](https://isso-comments.de/) for new comments, in a container with no access to the LAN |
+| `isso/` | [Isso](https://isso-comments.de/) for new comments, in a container with no access to the LAN or the internet |
 | `naxsi/` | Exceptions for the [naxsi](https://github.com/wargio/naxsi) firewall, if you use it: article names, search, comments, moderation |
-| `monitoring/` | [Checkmk](https://checkmk.com/) rule: content of the pages, redirect of the old wiki, comments, certificate |
+| `monitoring/` | [Checkmk](https://checkmk.com/): a rule for the site (content of the pages, redirect of the old wiki, comments, certificate) and a local check for the timer |
 | `tests/` | The whole chain on a tiny site: `tests/run.sh` |
 
 **Not included**: a theme, and the script that switched my own servers, too tied to them.
@@ -42,7 +42,8 @@ php export-urls.php  /var/www/wordpress www.example.com > urls.json
 `posts.json` holds your **drafts**: do not leave it in a public folder or repository. Then, on your machine:
 
 ```sh
-python3 wordpress/import.py posts.json my-site --host www.example.com --content content/en
+hugo new site my-site --format yaml      # if you do not have a site yet
+python3 wordpress/import.py posts.json my-site --host www.example.com
 ```
 
 Articles stay in HTML, one file each: nothing is lost in a conversion to Markdown, and Hugo reads both. Allow it in
@@ -64,13 +65,30 @@ security:
 The import can be run again: a file without its `imported: true` line was edited by hand, and is left alone. Copy
 `wp-content/uploads` to the web server yourself.
 
+**Site in several languages**: give each one its folder, and add `--content content/fr` to the import, with the language of the
+blog:
+
+```yaml
+defaultContentLanguage: fr
+languages:
+  fr: {weight: 1, contentDir: content/fr}
+  en: {weight: 2, contentDir: content/en}
+```
+
 ## 2. Wiki.js
 
 Turn on the Git storage of Wiki.js, let it synchronise, clone the repository, then:
 
 ```sh
-python3 wikijs/import.py wiki-clone my-site --host wiki.example.com --lang fr --other en
+python3 wikijs/import.py wiki-clone my-site --host wiki.example.com --lang en                 # one language
+python3 wikijs/import.py wiki-clone my-site --host wiki.example.com --lang fr --other en     # several: content/fr, content/en
 ```
+
+`--lang` is the main language of the wiki: it must be the `defaultContentLanguage` of the site.
+
+The script lists the links that lead to nothing in the clone. Look at them while Wiki.js is still online: eight images of mine
+were missing from its Git repository, and it still served them. Download them into the clone, at the same path, and run the
+import again.
 
 ## 3. Redirects
 
@@ -79,7 +97,7 @@ Build the site, then the table from `urls.json`:
 ```sh
 hugo --source my-site --destination /tmp/build
 python3 redirects/build-map.py urls.json /tmp/build legacy.map --extra redirects/extra-links.example.txt
-python3 check-links.py /tmp/build --ignore /wp-content/ /isso/      # served by nginx, not by Hugo
+python3 check-links.py /tmp/build --map legacy.map --ignore /wp-content/ /isso/      # served by nginx, not by Hugo
 ```
 
 `build-map.py` fails if an old address has no page in the new site. On the web server:
@@ -136,11 +154,13 @@ protection.
 To update Hugo and Pagefind, `publish/update-tools.sh` shows the versions. With `install`, it checks the sums, builds the site
 with the old and new versions, and installs nothing if the number of pages differs. `back` returns to the previous versions.
 
-**Back up** the Git repository and the Isso database (`/srv/isso/db`): the new comments are the only data outside Git.
+**Back up** the Git repository, and what is not in it: the copy of `wp-content/uploads`, `/srv/isso` (the new comments, and
+the configuration with its password) and `/etc/hugo-publish.conf`.
 
 ## 5. Comments
 
-`isso/docker-compose.yml` keeps Isso on an internal network. Its only way out is a small relay to your mail server. Create
+`isso/docker-compose.yml` keeps Isso on an internal network. Its only way out is a small relay to your mail server. It can still
+reach the machine that runs Docker: the firewall rule to add is at the top of the file. Create
 the folders for user 10011, fill in `isso.cfg`, include `isso-locations.conf` in the site, and set `isso: /isso/` in the
 `params` of Hugo. The old comments stay plain HTML, and are not imported into Isso.
 
@@ -175,16 +195,23 @@ Not covered: the e-mails of Isso.
 `tests/run.sh` imports the samples, publishes them to a temporary folder and replays the old addresses on a real nginx.
 Last run with Hugo 0.173.2, Pagefind 1.6.0 and nginx 1.26.3 on Debian 13 (`PAGEFIND=/path/to/pagefind` adds the search index).
 
-The exports, both imports and the redirect table were also run on my real blog: 449 articles, 1,563 comments, 127 wiki pages and
-3,780 redirects, none without a target. The search was checked in a browser with the Content-Security-Policy of the example, and
-`update-tools.sh` with a real update of Hugo.
+Also run by hand, with the files of this repository:
+
+- the commands and settings of parts 1 to 3, on an empty site in one language, then on my real blog and wiki in two languages:
+  449 articles, 1,563 comments, 127 wiki pages, 3,781 redirects, none without a target;
+- `publish.sh` over SSH, to a second SSH server on the same machine, with `BUILD_USER` and the review site, and with a transfer
+  that fails;
+- `update-tools.sh` with a real update of Hugo, and the way back;
+- the search and the comment form in Chromium, with the Content-Security-Policy of the example;
+- Isso 0.14.0, taken from the image of the compose file, with `isso.cfg.example` and `isso-locations.conf`: comment, e-mail,
+  moderation link, publication, removal. The same through naxsi, with its core rules and `hugo-whitelist.rules`;
+- the firewall rule of the compose file, between two network namespaces.
 
 **Not covered**:
 
-- publication over SSH, the systemd units and `BUILD_USER`, in this cleaned-up form;
-- the naxsi exceptions;
-- the Checkmk rule: used on my own site with other names, only its syntax is checked here;
-- the Isso container and its nginx configuration beyond its syntax and the blocked admin page.
+- the compose file as a whole: its syntax is checked, but Isso ran outside Docker, without the mail relay;
+- the systemd units: checked by `systemd-analyze verify`, not left running;
+- the Checkmk rule: same structure as the one that runs on my own site, but not loaded with these example names.
 
 ## License
 

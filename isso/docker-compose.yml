@@ -1,5 +1,8 @@
 # Isso with no access to the LAN or the internet. Its only way out is "isso-smtp", a relay to your mail server and nothing
 # else. TLS stays end to end between Isso and the mail server.
+# "internal" does not protect the machine that runs Docker: Isso can still reach it at 172.30.250.1. Close that in its
+# firewall, for instance:
+#   iptables -I INPUT -i br-isso -m conntrack --ctstate NEW -j DROP
 # To adapt: mail.example.com (3 places) and the subnet if it is already in use.
 services:
   isso:
@@ -37,5 +40,6 @@ services:
 networks:
   isso:
     internal: true
+    driver_opts: {com.docker.network.bridge.name: br-isso}
     ipam: {config: [{subnet: 172.30.250.0/29, gateway: 172.30.250.1}]}
   egress: {}

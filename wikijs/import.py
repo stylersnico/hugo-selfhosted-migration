@@ -75,12 +75,13 @@ for (lang, name), rel in sorted(pages.items()):
                   draft=head.get('published') == 'false', tags=[t.strip() for t in head.get('tags', '').split(',') if t.strip()], imported=True)
     ext = os.path.splitext(rel)[1]
     if name == 'home': write(f'{content(lang)}/wiki/_index{ext}', front_matter(dict(title=fields['title'], description=fields['description'], imported=True)) + body); continue
-    write(f'{content(lang)}/wiki/{name}{ext}', front_matter(dict(fields, url=f'/wiki/{name}/')) + body)
+    # no slash at the start of "url": Hugo would leave out the language, and one language would overwrite the other
+    write(f'{content(lang)}/wiki/{name}{ext}', front_matter(dict(fields, url=f'wiki/{name}/')) + body)
     parts = name.split('/')[:-1]
     sections |= {(lang, '/'.join(parts[:i + 1])) for i in range(len(parts))}
 for lang, s in sorted(sections):
     if (lang, s) not in pages:     # a page can have the name of a folder
-        write(f'{content(lang)}/wiki/{s}/_index.md', front_matter(dict(title=s.split('/')[-1].replace('-', ' ').capitalize(), url=f'/wiki/{s}/', imported=True)))
+        write(f'{content(lang)}/wiki/{s}/_index.md', front_matter(dict(title=s.split('/')[-1].replace('-', ' ').capitalize(), url=f'wiki/{s}/', imported=True)))
 for x in assets:
     target = os.path.join(a.site, 'static/wiki', x); os.makedirs(os.path.dirname(target), exist_ok=True)
     shutil.copy2(os.path.join(a.wiki, x), target); os.chmod(target, 0o644)

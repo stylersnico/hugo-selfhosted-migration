@@ -49,6 +49,7 @@ C
 export CONF=$T/conf HOST=wrong.invalid; PUB="$R/publish/publish.sh"; C=$T/www/public/current; V=$T/www/review/current
 ok "first publication" "$PUB"
 ok "article online" test -s "$C/2020/05/first/index.html"
+ok "wiki: one page per language, none overwritten" bash -c "grep -q \"accès SSH\" '$C/wiki/linux/ssh/index.html' && grep -q 'SSH access' '$C/en/wiki/linux/ssh/index.html' && test -s '$C/en/wiki/linux/index.html'"
 ok "draft and scheduled article not public" no test -e "$C/2022/01/elan-secret" -o -e "$C/2099/01/later"
 ok "no trace of the draft in the public files" no grep -rqi 'Not finished\|elan-secret' "$C/"
 ok "draft on the review site" test -s "$V/2022/01/elan-secret/index.html"
@@ -74,6 +75,7 @@ ok "redirect table, every target exists" python3 "$R/redirects/build-map.py" "$R
 echo '{"posts":[{"id":1,"type":"post","url":"https://www.example.com/2019/01/gone/","file":null}],"terms":[],"old":[],"authors":[]}' > "$T/gone.json"
 ok "a lost article is reported" no python3 "$R/redirects/build-map.py" "$T/gone.json" "$C/" "$T/gone.map"
 ok "internal links" bash -c "python3 '$R/check-links.py' '$C/' --ignore /wp-content/ /isso/ | grep -q ' 1 broken'"   # /fr/nowhere, on purpose
+printf 'map x y {\n    "/fr/nowhere" "/";\n}\n' > "$T/nowhere.map"; ok "internal links: a redirected one is not broken" python3 "$R/check-links.py" "$C/" --map "$T/nowhere.map" --ignore /wp-content/ /isso/
 if [ -z "$NGINX_BIN" ]; then echo "skip  nginx not found, addresses not replayed"; exit $fail; fi
 PORT=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')
 mkdir -p "$T/www/media" "$T/tmp"; echo png > "$T/www/media/a.png"
@@ -86,7 +88,11 @@ ok "nginx configuration" "$NGINX_BIN" -t -c "$T/nginx.conf" -e "$T/error.log"
 visit(){ # host, address, expected code, expected target
   local r; r=$(curl -s -m 5 -o /dev/null -w '%{http_code} %{redirect_url}' -H "Host: $1" "http://127.0.0.1:$PORT$2"); r=${r/http:\/\/127.0.0.1:$PORT/}; r=${r/http:\/\/$1:$PORT/}; r=${r/http:\/\/$1/}
   if [ "$r" = "$3 ${4:-}" ]; then echo "ok    $1$2"; else echo "FAIL  $1$2: $r, expected $3 ${4:-}"; fail=1; fi; }
-while read -r host address code target; do visit "$host" "$address" "$code" "$target"; done <<'L'
+while read -r host address code target; do
+  visit "$host" "$address" "$code" "$target"
+  # the page at the end of the redirect must exist too
+  case $target in https://www.example.com/*) visit www.example.com "${target#https://www.example.com}" 200;; /wp-content/*|/*) [ "${code#30}" = "$code" ] || [ "$target" = "/?p=5" ] || visit www.example.com "$target" 200;; esac
+done <<'L'
 www.example.com / 200
 www.example.com /2020/05/first/ 200
 www.example.com /?p=5 301 /2020/05/first/
