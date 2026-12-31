@@ -7,6 +7,11 @@ systemd timer: no CI, no third-party service.
 They are cleaned-up versions of what I used for my own site. Provided as is: read them and adapt them, there is no support
 and no promise of maintenance. Work on a copy, and keep WordPress and Wiki.js until everything is checked.
 
+The full story, with the choices and the pitfalls, is on my blog:
+
+- English: [Moving from WordPress and Wiki.js to Hugo without losing the old links](https://www.abyssproject.net/en/2026/12/moving-from-wordpress-and-wiki-js-to-hugo-without-losing-the-old-links/)
+- French: [Migrer de WordPress et Wiki.js vers Hugo sans perdre les anciens liens](https://www.abyssproject.net/2026/12/migrer-de-wordpress-et-wiki-js-vers-hugo-sans-perdre-les-anciens-liens/)
+
 If you only need to export articles to Markdown, look at these first:
 [wordpress-to-hugo-exporter](https://github.com/SchumacherFM/wordpress-to-hugo-exporter),
 [wp2hugo](https://github.com/ashishb/wp2hugo).
